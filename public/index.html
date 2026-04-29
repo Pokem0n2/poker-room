@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>德州扑克 - 大厅</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="lobby-container">
+  <header>
+    <h1>🃏 德州扑克 · 即时对战</h1>
+  </header>
+  <main id="room-list"></main>
+  <footer>
+    <button id="create-room-btn" class="btn-primary">+ 创建新房间</button>
+  </footer>
+</div>
+<script>
+const roomList = document.getElementById('room-list');
+const createBtn = document.getElementById('create-room-btn');
+
+function renderCard(room) {
+  const statusText = room.status === 'WAITING' ? '等待中' : (room.status === 'SETTLING' ? '结算中' : '游戏中');
+  const disabled = room.playerCount >= 8 || room.status !== 'WAITING';
+  return `<div class="room-card" data-room="${room.roomId}">
+    <h3>房间 ${room.roomId}</h3>
+    <p class="room-status">${room.playerCount}/8 人 · ${statusText}</p>
+    <p class="room-blind">盲注: ${Math.pow(2,room.blindLevel)}/${Math.pow(2,room.blindLevel)*2}</p>
+    <button class="btn-join" ${disabled?'disabled':''} onclick="location.href='room.html?id=${room.roomId}'">${disabled?'已满/进行中':'加入'}</button>
+  </div>`;
+}
+
+async function loadRooms() {
+  try {
+    const res = await fetch('/api/rooms');
+    const rooms = await res.json();
+    if (rooms.length === 0) {
+      roomList.innerHTML = '<p style="color:#aaa;text-align:center;">暂无房间，点击创建</p>';
+      return;
+    }
+    roomList.innerHTML = rooms.map(renderCard).join('');
+  } catch (e) {
+    roomList.innerHTML = '<p style="color:#ff6b6b;text-align:center;">加载失败</p>';
+  }
+}
+
+createBtn.addEventListener('click', () => {
+  const rid = Math.floor(Math.random() * 899 + 101);
+  location.href = 'room.html?id=' + rid;
+});
+
+loadRooms();
+setInterval(loadRooms, 3000);
+</script>
+</body>
+</html>

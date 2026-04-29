@@ -1,0 +1,26 @@
+{
+  "name": "poker-room",
+  "version": "1.0.0",
+  "description": "Multiplayer Texas Hold'em Poker Server",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/test.js"
+  },
+  "keywords": [
+    "poker",
+    "texas-holdem",
+    "websocket",
+    "socket.io"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "acorn": "^8.16.0",
+    "express": "^4.21.2",
+    "pokersolver": "^2.1.4",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1"
+  }
+}

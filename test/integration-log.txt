@@ -1,0 +1,80 @@
+=== Integration Test Start ===
+P1 joined
+P2 joined
+P3 joined
+P4 joined
+P5 joined
+All seated
+Start game emitted
+P1 phaseChange: PREFLOP
+P2 phaseChange: PREFLOP
+P3 phaseChange: PREFLOP
+P4 phaseChange: PREFLOP
+P5 phaseChange: PREFLOP
+Phase: PREFLOP
+Action: P5 call 0 seat 4
+Action: P1 call 0 seat 0
+Action: P2 raise 4 seat 1
+Action: P3 call 0 seat 2
+Action: P4 call 0 seat 3
+Action: P5 fold 0 seat 4
+Action: P1 call 0 seat 0
+Action: P3 call 0 seat 2
+Action: P3 call 0 seat 2
+Action: P3 call 0 seat 2
+P1 showdown
+P1 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+P2 showdown
+P2 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+P3 showdown
+P3 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+P4 showdown
+P4 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+P5 showdown
+P5 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+Action: P3 call 0 seat 2
+P1 showdown
+P1 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+P2 showdown
+P2 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+P3 showdown
+P3 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+P4 showdown
+P4 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+P5 showdown
+P5 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+Action: P3 call 0 seat 2
+P1 showdown
+P1 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+P2 showdown
+P2 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+P3 showdown
+P3 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+P4 showdown
+P4 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+P5 showdown
+P5 settleComplete winners: [{"seatIndex":1,"wonAmount":18}]
+Action: P3 raise 2 seat 2
+P1 showdown
+P1 settleComplete winners: [{"seatIndex":1,"wonAmount":18},{"seatIndex":2,"wonAmount":2}]
+P2 showdown
+P2 settleComplete winners: [{"seatIndex":1,"wonAmount":18},{"seatIndex":2,"wonAmount":2}]
+P3 showdown
+P3 settleComplete winners: [{"seatIndex":1,"wonAmount":18},{"seatIndex":2,"wonAmount":2}]
+P4 showdown
+P4 settleComplete winners: [{"seatIndex":1,"wonAmount":18},{"seatIndex":2,"wonAmount":2}]
+P5 showdown
+P5 settleComplete winners: [{"seatIndex":1,"wonAmount":18},{"seatIndex":2,"wonAmount":2}]
+Action: P4 raise 4 seat 3
+P1 showdown
+P1 settleComplete winners: [{"seatIndex":1,"wonAmount":18},{"seatIndex":3,"wonAmount":6}]
+P2 showdown
+P2 settleComplete winners: [{"seatIndex":1,"wonAmount":18},{"seatIndex":3,"wonAmount":6}]
+P3 showdown
+P3 settleComplete winners: [{"seatIndex":1,"wonAmount":18},{"seatIndex":3,"wonAmount":6}]
+P4 showdown
+P4 settleComplete winners: [{"seatIndex":1,"wonAmount":18},{"seatIndex":3,"wonAmount":6}]
+P5 showdown
+P5 settleComplete winners: [{"seatIndex":1,"wonAmount":18},{"seatIndex":3,"wonAmount":6}]
+Back to WAITING, test passed!
+=== Integration Test PASSED ===

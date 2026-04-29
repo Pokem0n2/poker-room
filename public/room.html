@@ -1,0 +1,499 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>德州扑克 - 房间</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+<div class="room-container">
+  <div class="top-bar">
+    <button id="back-btn" class="btn-action">返回大厅</button>
+    <button id="leave-btn" class="btn-action">退出房间</button>
+    <span id="room-id">房间 --</span>
+    <span id="blind-info">盲注: 1/2</span>
+    <span id="hand-info">第 0 手</span>
+  </div>
+
+  <div id="waiting-view" class="waiting-overlay">
+    <div class="waiting-box">
+      <h2>等待玩家加入</h2>
+      <p id="waiting-status">当前 0/8 人，最少需要 5 人</p>
+      <div class="seat-grid" id="waiting-seats"></div>
+      <div class="btn-row">
+        <input type="text" id="nickname-input" placeholder="输入昵称" maxlength="12" style="padding:8px 12px; border-radius:6px; border:1px solid #555; background:#1a2a1a; color:#eee; width:140px;">
+        <button id="set-name-btn" class="btn-action">修改昵称</button>
+      </div>
+      <div class="btn-row">
+        <button id="sit-btn" class="btn-primary">坐下</button>
+        <button id="stand-btn" class="btn-action hidden">站起</button>
+        <button id="start-btn" class="btn-primary" disabled>开始游戏</button>
+        <button id="add-bot-btn" class="btn-action">+ 添加电脑</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="game-view" class="hidden">
+    <div id="shuffling-overlay" class="overlay" style="display:none;">
+      <div class="modal">
+        <h2>正在洗牌中...</h2>
+        <p style="color:#aaa; margin-top:8px;">请稍候，即将开始</p>
+      </div>
+    </div>
+    <div class="chat-area">
+      <div class="chat-messages" id="chat-messages"></div>
+      <div class="chat-input-row">
+        <input type="text" id="chat-input" placeholder="输入消息..." maxlength="200">
+        <button id="chat-send">发送</button>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <div class="table-area">
+        <div class="community-area">
+          <div class="community-cards" id="community-cards"></div>
+          <div class="pot-info">
+            <span id="pot-text">底池: 0</span>
+            <small id="side-pots"></small>
+          </div>
+        </div>
+        <div id="seats-container"></div>
+      </div>
+    </div>
+
+    <div class="controls-area" id="controls">
+      <div class="info-line" id="action-info">等待游戏开始...</div>
+      <div id="action-buttons" class="hidden">
+        <button class="btn-action check" id="btn-check">过牌</button>
+        <button class="btn-action call" id="btn-call">跟注 0</button>
+        <button class="btn-action raise" id="btn-raise">加注</button>
+        <button class="btn-action allin" id="btn-allin">全下</button>
+        <button class="btn-action fold" id="btn-fold">弃牌</button>
+      </div>
+      <div class="slider-row hidden" id="raise-row">
+        <input type="range" id="raise-slider" min="0" max="1000" value="0">
+        <span id="raise-value">0</span>
+        <button class="btn-action" id="btn-raise-confirm">确认加注</button>
+        <button class="btn-action" id="btn-raise-cancel">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="settle-overlay" class="overlay hidden">
+  <div class="modal">
+    <h2>🏆 本局结束</h2>
+    <div id="settle-content"></div>
+    <p style="margin-top:12px; color:#aaa;"><span id="next-countdown">3</span> 秒后开始下一局</p>
+  </div>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const roomId = params.get('id') || '101';
+const socket = io();
+
+let mySeatIndex = null;
+let currentGame = null;
+let currentRoom = null;
+let myCards = [];
+let showdownCards = {};
+
+const suitSymbols = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' };
+const suitColors = { spades: '', hearts: 'red', diamonds: 'red', clubs: '' };
+
+function el(id) { return document.getElementById(id); }
+
+function renderCard(card, back=false) {
+  if (back) return '<div class=\'card back\'></div>';
+  const s = suitSymbols[card.suit];
+  const cls = suitColors[card.suit] ? 'card red' : 'card';
+  return '<div class=\'' + cls + '\'>' + card.rank + '<br><small>' + s + '</small></div>';
+}
+
+function initSeats() {
+  const container = el('seats-container');
+  let html = '';
+  for (let i = 0; i < 8; i++) {
+    html += '<div class=\'seat seat-' + i + ' empty\' id=\'seat-' + i + '\' data-idx=\'' + i + '\'>\
+      <div class=\'avatar\'>空</div>\
+      <div class=\'name\'></div>\
+      <div class=\'chips\'></div>\
+      <div class=\'bet\'></div>\
+      <div class=\'status-label\'></div>\
+      <div class=\'hole-cards\'></div>\
+    </div>';
+  }
+  container.innerHTML = html;
+}
+
+function renderWaitingSeats() {
+  const grid = el('waiting-seats');
+  if (!currentRoom) return;
+  let html = '';
+  for (let i = 0; i < 8; i++) {
+    const s = currentRoom.seats[i];
+    const cls = s && s.status !== 'empty' ? (s.playerId === socket.id ? 'occupied me' : 'occupied') : 'empty';
+    const text = s && s.status !== 'empty' ? (s.playerName || '玩家') : '空';
+    html += '<div class=\'seat-slot ' + cls + '\' data-idx=\'' + i + '\'>' + text + '</div>';
+  }
+  grid.innerHTML = html;
+  grid.querySelectorAll('.seat-slot').forEach(slot => {
+    slot.addEventListener('click', () => {
+      const idx = parseInt(slot.dataset.idx);
+      socket.emit('sitDown', { seatIndex: idx });
+    });
+  });
+}
+
+function updateWaitingView() {
+  if (!currentRoom) return;
+  const seated = currentRoom.seats.filter(s => s && s.status !== 'empty' && s.status !== 'sitout').length;
+  el('room-id').textContent = '房间 ' + currentRoom.roomId;
+  el('waiting-status').textContent = '当前 ' + seated + '/8 人，最少需要 5 人';
+  el('start-btn').disabled = seated < 5;
+  renderWaitingSeats();
+
+  const me = currentRoom.seats.find(s => s && s.playerId === socket.id);
+  if (me && me.status !== 'empty') {
+    mySeatIndex = me.seatIndex;
+    el('sit-btn').classList.add('hidden');
+    el('stand-btn').classList.remove('hidden');
+  } else {
+    mySeatIndex = null;
+    el('sit-btn').classList.remove('hidden');
+    el('stand-btn').classList.add('hidden');
+  }
+}
+
+function updateGameView() {
+  if (!currentRoom || !currentGame) return;
+
+  for (let i = 0; i < 8; i++) {
+    const seatEl = el('seat-' + i);
+    const s = currentRoom.seats[i];
+    if (!s || s.status === 'empty') {
+      seatEl.className = 'seat seat-' + i + ' empty';
+      seatEl.querySelector('.avatar').textContent = '空';
+      seatEl.querySelector('.name').textContent = '';
+      seatEl.querySelector('.chips').textContent = '';
+      seatEl.querySelector('.bet').textContent = '';
+      seatEl.querySelector('.status-label').textContent = '';
+      seatEl.querySelector('.hole-cards').innerHTML = '';
+      continue;
+    }
+
+    let cls = 'seat seat-' + i + ' occupied';
+    if (s.status === 'folded') cls += ' folded';
+    else if (s.status === 'allin') cls += ' allin';
+    else if (s.status === 'sitout') cls += ' sitout';
+    if (currentGame.currentPlayerIndex === i) cls += ' current';
+    seatEl.className = cls;
+
+    seatEl.querySelector('.avatar').textContent = (s.playerName || '')[0] || '?';
+    seatEl.querySelector('.name').textContent = s.playerName || '';
+    seatEl.querySelector('.chips').textContent = '💰' + (s.chips || 0);
+    seatEl.querySelector('.bet').textContent = s.currentRoundBet > 0 ? '下注 ' + s.currentRoundBet : '';
+    seatEl.querySelector('.status-label').textContent =
+      s.status === 'folded' ? '✕ 弃牌' :
+      (s.status === 'allin' ? '🔒 全下' :
+      (s.status === 'sitout' ? '离开' : ''));
+
+    const hc = seatEl.querySelector('.hole-cards');
+    if (i === mySeatIndex && myCards.length === 2) {
+      hc.innerHTML = renderCard(myCards[0]) + renderCard(myCards[1]);
+    } else if (showdownCards[i] && showdownCards[i].length === 2) {
+      hc.innerHTML = renderCard(showdownCards[i][0]) + renderCard(showdownCards[i][1]);
+    } else {
+      hc.innerHTML = s.status === 'folded' ? '' : (renderCard(null, true) + renderCard(null, true));
+    }
+  }
+
+  const cc = el('community-cards');
+  let chtml = '';
+  for (let i = 0; i < 5; i++) {
+    if (i < currentGame.communityCards.length) {
+      chtml += renderCard(currentGame.communityCards[i]);
+    } else {
+      chtml += '<div class=\'card\' style=\'background:#2d5a2d; border:1px dashed #555; color:transparent;\'></div>';
+    }
+  }
+  cc.innerHTML = chtml;
+
+  el('pot-text').textContent = '底池: ' + (currentGame.pot || 0);
+  el('side-pots').textContent = '';
+  const sb = Math.pow(2, currentGame.blindLevel);
+  el('blind-info').textContent = '盲注: ' + sb + '/' + (sb * 2);
+  el('hand-info').textContent = '第 ' + (currentGame.handCount || 0) + ' 手';
+
+  const isMyTurn = currentGame.currentPlayerIndex === mySeatIndex;
+  const me = currentRoom.seats[mySeatIndex];
+  if (isMyTurn && me && (me.status === 'active' || me.status === 'occupied')) {
+    el('action-buttons').classList.remove('hidden');
+    el('action-info').innerHTML = '当前轮到：<br>你（剩余 ' + (currentGame.timeoutRemaining || currentGame.timeoutSeconds || 30) + ' 秒）';
+
+    const toCall = (currentGame.currentBet || 0) - (me.currentRoundBet || 0);
+    const btnCall = el('btn-call');
+    if (toCall > 0) {
+      btnCall.textContent = '跟注 ' + Math.min(toCall, me.chips || 0);
+      btnCall.classList.remove('hidden');
+      el('btn-check').classList.add('hidden');
+    } else {
+      btnCall.classList.add('hidden');
+      el('btn-check').classList.remove('hidden');
+    }
+
+    const minRaise = (currentGame.currentBet || 0) + (currentGame.minRaise || 2);
+    const canRaise = (me.chips || 0) > toCall;
+    el('btn-raise').classList.toggle('hidden', !canRaise);
+    el('btn-allin').classList.toggle('hidden', (me.chips || 0) === 0);
+
+    const slider = el('raise-slider');
+    slider.min = minRaise;
+    slider.max = (me.chips || 0) + (me.currentRoundBet || 0);
+    if (el('raise-row').classList.contains('hidden')) {
+      slider.value = minRaise;
+      el('raise-value').textContent = minRaise;
+    }
+  } else {
+    el('action-buttons').classList.add('hidden');
+    el('raise-row').classList.add('hidden');
+    const p = currentRoom.seats[currentGame.currentPlayerIndex];
+    if (currentGame.phase === 'SHOWDOWN' || currentGame.phase === 'SETTLING') {
+      el('action-info').textContent = '比牌结算中...';
+    } else {
+      el('action-info').innerHTML = p ? '当前轮到：<br>' + p.playerName : '当前轮到：<br>...';
+    }
+  }
+}
+
+el('btn-check').onclick = () => socket.emit('playerAction', { action: 'check' });
+el('btn-call').onclick = () => socket.emit('playerAction', { action: 'call' });
+el('btn-fold').onclick = () => socket.emit('playerAction', { action: 'fold' });
+el('btn-allin').onclick = () => socket.emit('playerAction', { action: 'allin' });
+
+el('btn-raise').onclick = () => {
+  const me = currentRoom && currentRoom.seats[mySeatIndex];
+  if (!me || !currentGame) return;
+  const toCall = (currentGame.currentBet || 0) - (me.currentRoundBet || 0);
+  const minRaise = (currentGame.currentBet || 0) + (currentGame.minRaise || 2);
+  const slider = el('raise-slider');
+  slider.min = minRaise;
+  slider.max = (me.chips || 0) + (me.currentRoundBet || 0);
+  slider.value = minRaise;
+  el('raise-value').textContent = minRaise;
+  el('raise-row').classList.remove('hidden');
+};
+
+el('raise-slider').oninput = (e) => {
+  el('raise-value').textContent = e.target.value;
+};
+
+el('btn-raise-confirm').onclick = () => {
+  const val = parseInt(el('raise-slider').value);
+  socket.emit('playerAction', { action: 'raise', amount: val });
+  el('raise-row').classList.add('hidden');
+};
+
+el('btn-raise-cancel').onclick = () => {
+  el('raise-row').classList.add('hidden');
+};
+
+el('sit-btn').onclick = () => {
+  if (!currentRoom) return;
+  const empty = currentRoom.seats.findIndex(s => !s || s.status === 'empty');
+  if (empty >= 0) socket.emit('sitDown', { seatIndex: empty });
+};
+
+el('stand-btn').onclick = () => socket.emit('standUp', {});
+
+el('start-btn').onclick = () => {
+  el('waiting-view').classList.add('hidden');
+  el('game-view').classList.remove('hidden');
+  el('shuffling-overlay').style.display = 'flex';
+  socket.emit('startGame', {});
+};
+
+el('add-bot-btn').onclick = () => socket.emit('addBot', {});
+
+el('set-name-btn').onclick = () => {
+  const input = el('nickname-input');
+  const name = input.value.trim();
+  if (name) {
+    localStorage.setItem('pokerNickname', name);
+    socket.emit('setName', { name });
+    input.value = '';
+  }
+};
+
+el('back-btn').onclick = () => location.href = '/';
+
+el('leave-btn').onclick = () => {
+  if (confirm('确定要退出房间吗？')) {
+    socket.emit('leaveRoom');
+    location.href = '/';
+  }
+};
+
+function addChat(from, text) {
+  const box = el('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'msg';
+  div.innerHTML = '<span class=\'from\'>' + from + ':</span> ' + text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+el('chat-send').onclick = () => {
+  const input = el('chat-input');
+  if (input.value.trim()) {
+    socket.emit('chatMessage', { text: input.value.trim() });
+    input.value = '';
+  }
+};
+
+el('chat-input').onkeypress = (e) => { if (e.key === 'Enter') el('chat-send').click(); };
+
+const savedName = localStorage.getItem('pokerNickname') || '';
+const defaultName = savedName || ('玩家' + socket.id.slice(0,4));
+
+socket.on('connect', () => {
+  socket.emit('joinRoom', { roomId, playerName: defaultName });
+});
+
+socket.on('roomState', (state) => {
+  currentRoom = state;
+  if (state.status === 'WAITING') {
+    el('waiting-view').classList.remove('hidden');
+    el('game-view').classList.add('hidden');
+    myCards = [];
+    showdownCards = {};
+    updateWaitingView();
+  } else {
+    el('waiting-view').classList.add('hidden');
+    el('game-view').classList.remove('hidden');
+    updateGameView();
+  }
+});
+
+socket.on('gameState', (state) => {
+  currentGame = state;
+  if (currentRoom && currentRoom.status !== 'WAITING') {
+    updateGameView();
+  }
+});
+
+socket.on('yourCards', ({ cards }) => {
+  myCards = cards;
+  updateGameView();
+});
+
+socket.on('playerTurn', ({ seatIndex, timeoutSeconds, timeoutRemaining }) => {
+  if (currentGame) {
+    currentGame.currentPlayerIndex = seatIndex;
+    currentGame.timeoutSeconds = timeoutSeconds;
+    currentGame.timeoutRemaining = timeoutRemaining;
+    updateGameView();
+  }
+});
+
+socket.on('playerActionConfirm', ({ seatIndex, action, amount }) => {
+  const p = currentRoom && currentRoom.seats[seatIndex];
+  const name = p ? p.playerName : '玩家';
+  const actText = { fold: '弃牌', check: '过牌', call: '跟注', raise: '加注', allin: '全下' };
+  addChat('系统', name + ' ' + (actText[action] || action) + (amount ? ' ' + amount : ''));
+});
+
+socket.on('phaseChange', ({ phase, message }) => {
+  addChat('系统', message || '进入 ' + phase);
+  if (phase === 'PREFLOP') {
+    el('shuffling-overlay').style.display = 'none';
+  }
+});
+
+socket.on('showdown', ({ results }) => {
+  showdownCards = {};
+  for (const r of results) {
+    showdownCards[r.seatIndex] = r.cards;
+    if (currentRoom && currentRoom.seats[r.seatIndex]) {
+      currentRoom.seats[r.seatIndex].handName = r.handName;
+    }
+  }
+  updateGameView();
+});
+
+socket.on('settleComplete', ({ winners, nextGameInSeconds }) => {
+  const overlay = el('settle-overlay');
+  const content = el('settle-content');
+  let html = '<div>公共牌: ' + (currentGame.communityCards || []).map(c => suitSymbols[c.suit] + c.rank).join(' ') + '</div>';
+  for (const w of winners) {
+    const p = currentRoom && currentRoom.seats[w.seatIndex];
+    const hand = w.handName || (currentRoom && currentRoom.seats[w.seatIndex] && currentRoom.seats[w.seatIndex].handName) || '';
+    html += '<div class=\'winner-item gold\'>🥇 ' + (p ? p.playerName : '玩家') + ' ' + (hand ? '(' + hand + ')' : '') + ' 赢得 ' + w.wonAmount + ' 筹码</div>';
+  }
+  for (let i = 0; i < 8; i++) {
+    if (currentRoom && currentRoom.seats[i] && !winners.find(w => w.seatIndex === i)) {
+      const p = currentRoom.seats[i];
+      if (p.status === 'folded') {
+        html += '<div class=\'winner-item\'>' + p.playerName + ' 弃牌</div>';
+      }
+    }
+  }
+  content.innerHTML = html;
+  overlay.classList.remove('hidden');
+
+  let sec = nextGameInSeconds || 3;
+  const cd = el('next-countdown');
+  cd.textContent = sec;
+  const iv = setInterval(() => {
+    sec--;
+    cd.textContent = sec;
+    if (sec <= 0) {
+      clearInterval(iv);
+      overlay.classList.add('hidden');
+      myCards = [];
+      showdownCards = {};
+    }
+  }, 1000);
+});
+
+socket.on('chatBroadcast', ({ from, text }) => {
+  addChat(from, text);
+});
+
+socket.on('systemMessage', ({ text }) => {
+  addChat('系统', text);
+});
+
+socket.on('error', ({ code, message }) => {
+  alert(message || code);
+});
+
+socket.on('seatUpdate', ({ seatIndex, status, playerId, playerName, chips }) => {
+  if (!currentRoom) return;
+  if (status === 'empty') {
+    currentRoom.seats[seatIndex] = { seatIndex, status: 'empty' };
+  } else {
+    currentRoom.seats[seatIndex] = { seatIndex, playerId, playerName, chips, status };
+  }
+  if (currentRoom.status === 'WAITING') updateWaitingView();
+});
+
+socket.on('playerJoined', ({ playerId, playerName }) => {
+  addChat('系统', playerName + ' 加入了房间');
+});
+
+socket.on('playerLeft', ({ playerId, reason }) => {
+  addChat('系统', '有玩家离开房间');
+  if (playerId === socket.id && reason === 'bankrupt') {
+    alert('你的筹码已耗尽，已被请出房间');
+    location.href = '/';
+  }
+});
+
+initSeats();
+</script>
+</body>
+</html>

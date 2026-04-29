@@ -1,0 +1,11 @@
+=== Bot Test Start ===
+Human joined
+Seated: 5
+Start game
+Human phaseChange: PREFLOP
+Phase after start: PREFLOP
+Human turn, folding
+Human showdown
+Human settleComplete winners: [{"seatIndex":2,"wonAmount":4000}]
+Back to WAITING!
+=== Bot Test PASSED ===

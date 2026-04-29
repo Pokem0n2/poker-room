@@ -1,0 +1,49 @@
+=== Bot Test Start ===
+Seated: 5
+phaseChange: PREFLOP
+playerTurn 4
+confirm 4 raise
+playerTurn 0
+playerTurn 0
+playerTurn 0
+playerTurn 0
+Phase: PREFLOP current: 0
+Human folding
+tick PREFLOP current: 0
+confirm 0 fold
+playerTurn 1
+tick PREFLOP current: 1
+tick PREFLOP current: 1
+confirm 1 raise
+playerTurn 2
+tick PREFLOP current: 2
+confirm 2 call
+playerTurn 3
+tick PREFLOP current: 3
+tick PREFLOP current: 3
+tick PREFLOP current: 3
+confirm 3 call
+playerTurn 4
+tick PREFLOP current: 4
+tick PREFLOP current: 4
+confirm 4 call
+playerTurn 2
+tick FLOP current: 2
+tick FLOP current: 2
+confirm 2 check
+playerTurn 2
+tick TURN current: 2
+tick TURN current: 2
+tick TURN current: 2
+confirm 2 check
+playerTurn 2
+tick RIVER current: 2
+tick RIVER current: 2
+confirm 2 check
+showdown
+settleComplete
+tick SHOWDOWN current: 2
+tick SHOWDOWN current: 2
+tick SHOWDOWN current: 2
+WAITING!
+Final phase: WAITING

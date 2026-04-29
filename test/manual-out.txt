@@ -1,0 +1,7 @@
+Connected
+roomState status: WAITING seated: 0
+sat down
+roomState status: WAITING seated: 1
+gameState phase: WAITING currentPlayer: null pot: 0
+start game
+error: {"code":"NOT_ENOUGH_PLAYERS","message":"������Ҫ5�˲��ܿ�ʼ"}
